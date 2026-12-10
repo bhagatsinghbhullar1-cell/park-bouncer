@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "PARK BOUNCER"
+description = "AI smart parking booking platform with an interactive Canada map, guest reservations, QR-paired smartphone camera sensors, OpenRouter vision occupancy detection, and dramatic AI bouncer voice warnings."
+version = "1.0.0"
+id = "artifacts/park-bouncer"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 20000
+
+[services.development]
+run = "pnpm --filter @workspace/park-bouncer run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/park-bouncer", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/park-bouncer/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20000"
+BASE_PATH = "/"
