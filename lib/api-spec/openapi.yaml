@@ -1,0 +1,857 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: PARK BOUNCER AI Smart Parking Booking Platform API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: system
+    description: System and OpenRouter status
+  - name: spots
+    description: Parking spots and bookings
+  - name: reservations
+    description: Guest reservations and check-in
+  - name: sensors
+    description: Smartphone QR sensor pairing and AI camera analysis
+  - name: bouncer
+    description: AI parking bouncer voice warnings
+  - name: activity
+    description: Live activity feed
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /system/status:
+    get:
+      operationId: getSystemStatus
+      tags: [system]
+      summary: Get system and OpenRouter configuration status
+      responses:
+        "200":
+          description: System status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemStatus"
+
+  /spots:
+    get:
+      operationId: listSpots
+      tags: [spots]
+      summary: List all parking spots
+      responses:
+        "200":
+          description: List of parking spots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ParkingSpot"
+
+  /spots/discover:
+    post:
+      operationId: discoverNearbySpots
+      tags: [spots]
+      summary: Find or generate random bookable demonstration parking spots near any coordinates
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DiscoverSpotsInput"
+      responses:
+        "200":
+          description: Nearby parking spots sorted by proximity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ParkingSpot"
+        "400":
+          description: Invalid coordinates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /spots/{spotId}:
+    get:
+      operationId: getSpot
+      tags: [spots]
+      summary: Get a single parking spot by ID
+      parameters:
+        - name: spotId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Parking spot details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParkingSpot"
+        "404":
+          description: Spot not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /spots/{spotId}/book:
+    post:
+      operationId: bookSpot
+      tags: [spots]
+      summary: Book a parking spot as a guest
+      parameters:
+        - name: spotId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookSpotInput"
+      responses:
+        "201":
+          description: Spot booked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingResponse"
+        "400":
+          description: Invalid booking request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Spot is not available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /reservations:
+    get:
+      operationId: listReservations
+      tags: [reservations]
+      summary: List all guest reservations
+      responses:
+        "200":
+          description: List of reservations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Reservation"
+
+  /reservations/{reservationId}/check-in:
+    post:
+      operationId: checkInReservation
+      tags: [reservations]
+      summary: Check in as the booking owner to authorize the vehicle
+      parameters:
+        - name: reservationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Checked in successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingResponse"
+        "404":
+          description: Reservation not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /reservations/{reservationId}/release:
+    post:
+      operationId: releaseReservation
+      tags: [reservations]
+      summary: Release a reservation and make the parking spot available again
+      parameters:
+        - name: reservationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Reservation released
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingResponse"
+        "404":
+          description: Reservation not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sensors/pair:
+    post:
+      operationId: createSensorSession
+      tags: [sensors]
+      summary: Create a new QR sensor pairing session for a parking spot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SensorPairInput"
+      responses:
+        "201":
+          description: Pairing session created with QR code data URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SensorPairingSession"
+        "404":
+          description: Spot not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sensors/connect:
+    post:
+      operationId: connectSensor
+      tags: [sensors]
+      summary: Validate a pairing token and connect a smartphone camera sensor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SensorConnectInput"
+      responses:
+        "200":
+          description: Sensor connected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SensorConnectionState"
+        "400":
+          description: Invalid or expired pairing token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sensors/{spotId}/disconnect:
+    post:
+      operationId: disconnectSensor
+      tags: [sensors]
+      summary: Disconnect the active smartphone sensor from a spot
+      parameters:
+        - name: spotId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SensorActionInput"
+      responses:
+        "200":
+          description: Sensor disconnected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParkingSpot"
+
+  /sensors/{spotId}/bouncer:
+    patch:
+      operationId: updateBouncerState
+      tags: [sensors]
+      summary: Arm or disarm the AI parking bouncer and update phone audio settings
+      parameters:
+        - name: spotId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BouncerConfigInput"
+      responses:
+        "200":
+          description: Bouncer configuration updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SensorConnectionState"
+        "404":
+          description: Spot not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sensors/{spotId}/analyze:
+    post:
+      operationId: analyzeSensorFrame
+      tags: [sensors]
+      summary: Analyze a cropped parking space camera frame using OpenRouter vision model
+      parameters:
+        - name: spotId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SensorFrameInput"
+      responses:
+        "200":
+          description: Vision analysis result and updated spot status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrameAnalysisResult"
+        "400":
+          description: Invalid sensor token or image payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bouncer/speak:
+    post:
+      operationId: generateBouncerSpeech
+      tags: [bouncer]
+      summary: Generate or fetch cached dramatic AI bouncer voice warning audio via OpenRouter TTS
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BouncerSpeakInput"
+      responses:
+        "200":
+          description: Spoken warning line and optional base64 audio payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BouncerSpeechResponse"
+
+  /activity:
+    get:
+      operationId: listActivity
+      tags: [activity]
+      summary: List live parking and bouncer activity events
+      responses:
+        "200":
+          description: Activity events sorted newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityEvent"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    SystemStatus:
+      type: object
+      required:
+        - openrouterConfigured
+        - visionModel
+        - ttsModel
+        - missingSecrets
+        - serverTime
+        - activeSseClients
+        - connectedSensors
+        - totalSpots
+        - availableSpots
+        - reservedSpots
+        - unauthorizedAlerts
+      properties:
+        openrouterConfigured:
+          type: boolean
+        visionModel:
+          type: string
+        ttsModel:
+          type: string
+        missingSecrets:
+          type: array
+          items:
+            type: string
+        serverTime:
+          type: string
+        activeSseClients:
+          type: integer
+        connectedSensors:
+          type: integer
+        totalSpots:
+          type: integer
+        availableSpots:
+          type: integer
+        reservedSpots:
+          type: integer
+        unauthorizedAlerts:
+          type: integer
+
+    SpotStatus:
+      type: string
+      enum: [AVAILABLE, RESERVED, OCCUPIED, UNAUTHORIZED]
+
+    OccupancyState:
+      type: string
+      enum: [free, occupied, uncertain]
+
+    ReservationStatus:
+      type: string
+      enum: [RESERVED, AUTHORIZED, RELEASED]
+
+    Reservation:
+      type: object
+      required:
+        - id
+        - spotId
+        - spotName
+        - locationLabel
+        - guestName
+        - durationMinutes
+        - demoTotalCad
+        - status
+        - authorized
+        - createdAt
+        - expiresAt
+      properties:
+        id:
+          type: string
+        spotId:
+          type: string
+        spotName:
+          type: string
+        locationLabel:
+          type: string
+        guestName:
+          type: string
+        vehicleNote:
+          type: ["string", "null"]
+        durationMinutes:
+          type: integer
+        demoTotalCad:
+          type: number
+        status:
+          $ref: "#/components/schemas/ReservationStatus"
+        authorized:
+          type: boolean
+        createdAt:
+          type: string
+        checkedInAt:
+          type: ["string", "null"]
+        releasedAt:
+          type: ["string", "null"]
+        expiresAt:
+          type: string
+
+    ParkingSpot:
+      type: object
+      required:
+        - id
+        - code
+        - name
+        - locationLabel
+        - address
+        - disclaimer
+        - lat
+        - lng
+        - hourlyRateCad
+        - status
+        - occupancy
+        - sensorConnected
+        - sensorArmed
+        - bouncerAlertActive
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        locationLabel:
+          type: string
+        address:
+          type: string
+        disclaimer:
+          type: string
+        lat:
+          type: number
+        lng:
+          type: number
+        hourlyRateCad:
+          type: number
+        status:
+          $ref: "#/components/schemas/SpotStatus"
+        occupancy:
+          $ref: "#/components/schemas/OccupancyState"
+        sensorConnected:
+          type: boolean
+        sensorArmed:
+          type: boolean
+        sensorDeviceLabel:
+          type: ["string", "null"]
+        lastDetectionAt:
+          type: ["string", "null"]
+        lastDetectionConfidence:
+          type: ["number", "null"]
+        lastDetectionRawStatus:
+          type: ["string", "null"]
+        activeReservationId:
+          type: ["string", "null"]
+        activeReservation:
+          oneOf:
+            - $ref: "#/components/schemas/Reservation"
+            - type: "null"
+        bouncerAlertActive:
+          type: boolean
+        lastWarningLine:
+          type: ["string", "null"]
+        lastWarningAt:
+          type: ["string", "null"]
+
+    DiscoverSpotsInput:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+        label:
+          type: string
+        count:
+          type: integer
+          minimum: 1
+          maximum: 8
+
+    BookSpotInput:
+      type: object
+      required: [guestName, durationMinutes]
+      properties:
+        guestName:
+          type: string
+          minLength: 1
+        durationMinutes:
+          type: integer
+          minimum: 15
+          maximum: 720
+        vehicleNote:
+          type: string
+
+    BookingResponse:
+      type: object
+      required: [spot, reservation]
+      properties:
+        spot:
+          $ref: "#/components/schemas/ParkingSpot"
+        reservation:
+          $ref: "#/components/schemas/Reservation"
+
+    SensorPairInput:
+      type: object
+      required: [spotId]
+      properties:
+        spotId:
+          type: string
+        origin:
+          type: string
+
+    SensorPairingSession:
+      type: object
+      required:
+        - sessionId
+        - spotId
+        - token
+        - connectUrl
+        - qrDataUrl
+        - expiresAt
+        - connected
+        - armed
+      properties:
+        sessionId:
+          type: string
+        spotId:
+          type: string
+        token:
+          type: string
+        connectUrl:
+          type: string
+        qrDataUrl:
+          type: string
+        expiresAt:
+          type: string
+        connected:
+          type: boolean
+        armed:
+          type: boolean
+
+    SensorConnectInput:
+      type: object
+      required: [spotId, token]
+      properties:
+        spotId:
+          type: string
+        token:
+          type: string
+        deviceLabel:
+          type: string
+
+    SensorActionInput:
+      type: object
+      properties:
+        token:
+          type: string
+
+    BouncerConfigInput:
+      type: object
+      properties:
+        token:
+          type: string
+        armed:
+          type: boolean
+        profanityMode:
+          type: boolean
+        muted:
+          type: boolean
+        volume:
+          type: number
+          minimum: 0
+          maximum: 1
+
+    SensorConnectionState:
+      type: object
+      required:
+        - sessionId
+        - spotId
+        - connected
+        - armed
+        - profanityMode
+        - muted
+        - volume
+        - spot
+      properties:
+        sessionId:
+          type: string
+        spotId:
+          type: string
+        connected:
+          type: boolean
+        armed:
+          type: boolean
+        profanityMode:
+          type: boolean
+        muted:
+          type: boolean
+        volume:
+          type: number
+        spot:
+          $ref: "#/components/schemas/ParkingSpot"
+
+    RoiBox:
+      type: object
+      required: [x, y, width, height]
+      properties:
+        x:
+          type: number
+        y:
+          type: number
+        width:
+          type: number
+        height:
+          type: number
+
+    SensorFrameInput:
+      type: object
+      required: [token, imageBase64]
+      properties:
+        token:
+          type: string
+        imageBase64:
+          type: string
+        frameDelta:
+          type: number
+        roi:
+          $ref: "#/components/schemas/RoiBox"
+
+    FrameAnalysisResult:
+      type: object
+      required:
+        - rawStatus
+        - confidence
+        - consecutiveCount
+        - stateChanged
+        - confirmedOccupancy
+        - unauthorized
+        - shouldTriggerAlarm
+        - cooldownRemainingSec
+        - spot
+        - missingApiKey
+      properties:
+        rawStatus:
+          $ref: "#/components/schemas/OccupancyState"
+        confidence:
+          type: number
+        consecutiveCount:
+          type: integer
+        stateChanged:
+          type: boolean
+        confirmedOccupancy:
+          $ref: "#/components/schemas/OccupancyState"
+        unauthorized:
+          type: boolean
+        shouldTriggerAlarm:
+          type: boolean
+        warningLine:
+          type: ["string", "null"]
+        cooldownRemainingSec:
+          type: integer
+        spot:
+          $ref: "#/components/schemas/ParkingSpot"
+        error:
+          type: ["string", "null"]
+        missingApiKey:
+          type: boolean
+
+    BouncerSpeakInput:
+      type: object
+      required: [spotId, profanityMode]
+      properties:
+        spotId:
+          type: string
+        profanityMode:
+          type: boolean
+        customLine:
+          type: string
+        isTest:
+          type: boolean
+
+    BouncerSpeechResponse:
+      type: object
+      required:
+        - line
+        - cached
+        - fallbackToBrowserTts
+        - missingApiKey
+      properties:
+        line:
+          type: string
+        audioBase64:
+          type: ["string", "null"]
+        mimeType:
+          type: ["string", "null"]
+        cached:
+          type: boolean
+        fallbackToBrowserTts:
+          type: boolean
+        missingApiKey:
+          type: boolean
+        providerError:
+          type: ["string", "null"]
+
+    ActivityEventType:
+      type: string
+      enum:
+        - SPOT_BOOKED
+        - SENSOR_CONNECTED
+        - SENSOR_DISCONNECTED
+        - SPACE_OCCUPIED
+        - SPACE_CLEARED
+        - UNAUTHORIZED_DETECTED
+        - BOUNCER_ARMED
+        - BOUNCER_DISARMED
+        - BOUNCER_ACTIVATED
+        - WARNING_PLAYED
+        - OWNER_CHECKED_IN
+        - SPACE_RELEASED
+
+    ActivityEvent:
+      type: object
+      required:
+        - id
+        - type
+        - spotId
+        - title
+        - message
+        - severity
+        - timestamp
+      properties:
+        id:
+          type: string
+        type:
+          $ref: "#/components/schemas/ActivityEventType"
+        spotId:
+          type: string
+        title:
+          type: string
+        message:
+          type: string
+        severity:
+          type: string
+          enum: [info, success, warning, danger]
+        timestamp:
+          type: string
+        metadata:
+          type: ["object", "null"]
+          additionalProperties: true
